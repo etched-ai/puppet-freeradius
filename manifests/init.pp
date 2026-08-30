@@ -17,7 +17,15 @@ class freeradius (
   Boolean $syslog                                              = false,
   String $syslog_facility                                      = 'daemon',
   Freeradius::Boolean $log_auth                                = 'no',
-  Freeradius::Boolean $allow_vulnerable_openssl                = 'yes',
+  # Default to 'no'. This flag exists so FreeRADIUS refuses to start when it is
+  # linked against an OpenSSL release with a known CVE affecting TLS; defaulting
+  # it to 'yes' disabled that check for every consumer of this module, silently
+  # turning a startup failure that demands an OS patch into a running server on a
+  # vulnerable TLS stack -- which, for an EAP/RADIUS server, is exactly the
+  # component under attack. Operators who must run on an unpatched host can still
+  # set this to 'yes' explicitly.
+  Freeradius::Boolean $allow_vulnerable_openssl                = 'no',
+
   Boolean $preserve_mods                                       = true,
   Boolean $correct_escapes                                     = true,
   Boolean $manage_logpath                                      = true,
@@ -518,8 +526,14 @@ class freeradius (
   }
 
   # Generate global SSL parameters
+  #
+  # 2048-bit DH parameters, not 1024. 1024-bit finite-field Diffie-Hellman is
+  # below the floor accepted by current guidance and is within reach of a
+  # precomputation attack (Logjam); OpenSSL 3.x and most modern TLS clients reject
+  # groups that small outright, so a 1024-bit dh file both weakens the exchange
+  # and breaks EAP-TTLS/PEAP handshakes with up-to-date supplicants.
   exec { 'freeradius dh':
-    command => "openssl dhparam -out ${freeradius::fr_basepath}/certs/dh 1024",
+    command => "openssl dhparam -out ${freeradius::fr_basepath}/certs/dh 2048",
     creates => "${freeradius::fr_basepath}/certs/dh",
     path    => '/usr/bin',
     require => File['freeradius certs'],

@@ -219,8 +219,23 @@ eap {
 		private_key_password = "<%= @tls_private_key_password %>"
 <%- end -%>
 		private_key_file = <%= @tls_private_key_file %>
+<%#
+	The two lines that used to follow were live, uncommented copies of the
+	upstream example values:
+
 		private_key_password = whatever
 		private_key_file = ${certdir}/server.pem
+
+	They were emitted unconditionally and *after* the operator-supplied
+	private_key_password (line 219) and private_key_file (line 221). FreeRADIUS
+	lets a later assignment win, so every generated mods-available/eap ended up
+	using the well-known snakeoil/bootstrap password "whatever" and the stock
+	server.pem regardless of what the operator configured. An attacker who can
+	obtain that certificate -- it ships with FreeRADIUS -- can impersonate the
+	RADIUS server and run a PEAP/TTLS man-in-the-middle to harvest MSCHAPv2
+	credentials. They are deleted rather than commented out: the commented
+	reference copies already exist on lines 216-217.
+-%>
 
 		#  If Private key & Certificate are located in
 		#  the same file, then private_key_file &

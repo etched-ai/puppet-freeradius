@@ -7,10 +7,20 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Least privilege: this job only reads the repository and pushes to Puppet
+    # Forge via FORGE_API_KEY. Without an explicit block, GITHUB_TOKEN gets the
+    # repository-default scopes.
+    permissions:
+      contents: read
     steps:
     - name: Get latest tag
       id: vars
-      run: echo "{tag}=${GITHUB_REF:10}" >> $GITHUB_OUTPUT
+      # The output name was written as "{tag}=...", which sets an output literally
+      # named "{tag}". `steps.vars.outputs.tag` was therefore always empty, so the
+      # checkout below received `ref: ''` and silently checked out the default
+      # branch instead of the released tag -- publishing whatever happened to be
+      # on the branch to Puppet Forge under the release's version number.
+      run: echo "tag=${GITHUB_REF:10}" >> $GITHUB_OUTPUT
     - name: Clone repository
       uses: actions/checkout@v3
       with:

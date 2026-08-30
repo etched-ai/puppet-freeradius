@@ -43,7 +43,13 @@ class freeradius::radsniff (
       | SYSCONFIG
     owner   => 'root',
     group   => 'root',
-    mode    => '0644',
+    # 0600, not 0644. $options is the radsniff command line, and radsniff's own
+    # documented usage includes -s <secret> to decode RADIUS attributes, so this
+    # file routinely contains the shared secret. At 0644 every local account on
+    # the RADIUS server could read it, and a shared secret is enough to forge
+    # Access-Accept responses and to decrypt User-Password attributes. Only root
+    # runs the service, so nothing else needs read access.
+    mode    => '0600',
     require => Package['freeradius-utils'],
   }
   ~> service { 'radsniff':
